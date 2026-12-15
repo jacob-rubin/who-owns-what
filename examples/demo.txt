@@ -1,0 +1,20 @@
+# who-owns-what walkthrough. Run it with:
+#   go run ./cmd/ledger -operator demo < examples/demo.txt
+create-fund Growth 100
+create-investor Alice
+create-investor Bob
+create-investor Carol
+# Alice gets 60 units, transfers 25 to Bob, and Bob transfers 10 of those to Carol.
+issue fund-1 inv-1 60
+transfer fund-1 inv-1 inv-2 25
+transfer fund-1 inv-2 inv-3 10
+owners fund-1
+# The cap table as of entry 2, before Bob's transfer to Carol.
+owners fund-1 --as-of-entry 2
+# Undoing Alice -> Bob fails, because Bob already passed 10 of those units to Carol.
+reverse 2
+# Reverse in the right order: Bob -> Carol first, then Alice -> Bob.
+reverse 3
+reverse 2
+owners fund-1
+history fund-1

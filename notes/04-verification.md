@@ -3,7 +3,7 @@
 Working notes from the intent-doc brainstorm. These are the settled decisions, not the final doc text.
 
 ## Rule tests (automated)
-- One table-driven Go test with a row per validation rule: negative balance, a reversal that would go negative, double reversal, reversing a reversal, operator transfer to the fund, self-transfer, unknown fund or holder, quantity <= 0, total_units <= 0.
+- Table-driven Go tests with a row per validation rule: the issue and transfer rules in one table, the reversal rules in a second table after the reversal scenario, and the reversal that would go negative as a scenario step. The rules: negative balance, a reversal that would go negative, double reversal, reversing a reversal, operator transfer to the fund, self-transfer, unknown fund or holder, quantity <= 0, total_units <= 0.
 - Each row asserts (1) the specific error, and (2) the ledger is unchanged (same length, same entries). Point (2) proves the all-or-nothing invariant on every rejection.
 
 ## Invariant checks (automated)

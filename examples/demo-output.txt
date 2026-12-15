@@ -1,0 +1,45 @@
+> create-fund Growth 100
+fund-1
+> create-investor Alice
+inv-1
+> create-investor Bob
+inv-2
+> create-investor Carol
+inv-3
+> issue fund-1 inv-1 60
+entry 1
+> transfer fund-1 inv-1 inv-2 25
+entry 2
+> transfer fund-1 inv-2 inv-3 10
+entry 3
+> owners fund-1
+HOLDER  NAME      UNITS
+fund-1  unissued  40
+inv-1   Alice     35
+inv-2   Bob       15
+inv-3   Carol     10
+TOTAL             100
+> owners fund-1 --as-of-entry 2
+HOLDER  NAME      UNITS
+fund-1  unissued  40
+inv-1   Alice     35
+inv-2   Bob       25
+TOTAL             100
+> reverse 2
+error: insufficient units: inv-2 holds 15 in fund-1, needs 25
+> reverse 3
+entry 4 (reverses 3)
+> reverse 2
+entry 5 (reverses 2)
+> owners fund-1
+HOLDER  NAME      UNITS
+fund-1  unissued  40
+inv-1   Alice     60
+TOTAL             100
+> history fund-1
+ID  TYPE      FROM    TO     UNITS  RECORDED_AT           BY    REVERSES
+1   issue     fund-1  inv-1  60     2026-01-01T09:00:00Z  demo
+2   transfer  inv-1   inv-2  25     2026-01-01T09:00:00Z  demo
+3   transfer  inv-2   inv-3  10     2026-01-01T09:00:00Z  demo
+4   reversal  inv-3   inv-2  10     2026-01-01T09:00:00Z  demo  3
+5   reversal  inv-2   inv-1  25     2026-01-01T09:00:00Z  demo  2
