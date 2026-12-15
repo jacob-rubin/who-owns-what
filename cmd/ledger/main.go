@@ -215,9 +215,9 @@ func printOwners(out io.Writer, l *ledger.Ledger, holdings []ledger.Holding) {
 }
 
 // printHistory prints one row per entry. Times are RFC3339 in UTC, and
-// REVERSES is blank except on reversals.
+// REVERSED_ENTRY_ID is blank except on reversals.
 func printHistory(out io.Writer, entries []ledger.Entry) {
-	rows := [][]string{{"ID", "TYPE", "FROM", "TO", "UNITS", "RECORDED_AT", "BY", "REVERSES"}}
+	rows := [][]string{{"ID", "TYPE", "FROM", "TO", "UNITS", "RECORDED_AT", "BY", "REVERSED_ENTRY_ID"}}
 	for _, e := range entries {
 		reverses := ""
 		if e.Reverses != 0 {

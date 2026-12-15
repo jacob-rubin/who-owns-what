@@ -32,10 +32,18 @@ Working notes from the intent-doc brainstorm. These are the settled decisions, n
 - An entry can be reversed at most once. A reversal cannot itself be reversed: re-record the original entry instead.
 
 ## Out of scope (and why)
-- **Price / consideration.** The ledger records quantity only and has no source of price data. Payments belong to another system.
-- **Auth / permissions.** The brief says this isn't expected. `recorded_by` gives attribution without access control.
-- **Persistence, database, HTTP API, UI.** In-memory is allowed. A REPL keeps the effort on correctness.
-- **Effective dates (bitemporal).** `--as-of` uses the time the entry was recorded, not when the trade legally happened. Name this gap in the doc; it is a "where it breaks first" item.
+Jacob's final list (2026-12-15), in business terms:
+- **Running trades.** Finding buyers and sellers and settling sales happen elsewhere. This system only records the result.
+- **Pricing and payment.** The ledger records quantities only and has no source of price data.
+- **Effective dates.** History uses the time an entry was recorded, not when the trade legally took effect. This is the "where it breaks first" item in section 6.
+- **Concurrency.** The shell handles one operator at a time. Simultaneous writers are in section 6.
+
+Covered elsewhere instead of out of scope:
+- Share classes: an assumption (one class per fund).
+- Distributions and tax documents: in section 3, as the reason the fund's "unissued" row must be skipped.
+- Approvals (maker-checker): next step 2 in section 6.
+- Persistence, database, HTTP: section 6 and the README ("state lives in memory").
+- Auth: not in the doc. `recorded_by` gives attribution without access control.
 
 ## Build notes that come from this
 - Use an injectable clock so `--as-of` can be tested without real time passing.

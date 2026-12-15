@@ -14,5 +14,5 @@ Working notes from the intent-doc brainstorm. These are the settled decisions, n
 - Limitation to state honestly: coverage is limited to the scripted sequences. Randomized or fuzz testing goes in "what comes next."
 
 ## By hand
-- The Alice / Bob / Carol walkthrough in `examples/demo.txt`: create a fund and investors, issue to Alice, Alice transfers to Bob, Bob transfers to Carol, `owners --as-of-entry` an entry in the middle, a reversal of Alice to Bob that is rejected because Bob already sold, then reversals in the correct order, with `history` shown at the end so the reversal entries are visible.
+- Compare the current holdings in Growth and Income. Check that reversing the duplicate Income transfer leaves Alice with 15 Income units, and that her Income holding is absent as of entry 3.
 - Run it with `go run ./cmd/ledger < examples/demo.txt` and read the output. The same script is the README walkthrough.

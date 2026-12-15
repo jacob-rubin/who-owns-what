@@ -24,20 +24,12 @@ Wrap the ledger in a REPL on stdin, write the Alice / Bob / Carol demo, and writ
 
 **Demo.** `TestDemo` runs `examples/demo.txt` with the clock fixed at 2026-01-01T09:00:00Z and operator "demo", and compares the output to `examples/demo-output.txt`. The demo and its key results:
 
-| Command | Output |
+| Query | Expected result |
 |---|---|
-| `create-fund Growth 100` | `fund-1` |
-| `create-investor Alice` / `Bob` / `Carol` | `inv-1` / `inv-2` / `inv-3` |
-| `issue fund-1 inv-1 60` | `entry 1` |
-| `transfer fund-1 inv-1 inv-2 25` | `entry 2` |
-| `transfer fund-1 inv-2 inv-3 10` | `entry 3` |
-| `owners fund-1` | unissued 40, Alice 35, Bob 15, Carol 10, TOTAL 100 |
-| `owners fund-1 --as-of-entry 2` | unissued 40, Alice 35, Bob 25, TOTAL 100 |
-| `reverse 2` | `error: insufficient units: inv-2 holds 15 in fund-1, needs 25` |
-| `reverse 3` | `entry 4 (reverses 3)` |
-| `reverse 2` | `entry 5 (reverses 2)` |
-| `owners fund-1` | unissued 40, Alice 60, TOTAL 100 |
-| `history fund-1` | entries 1–5 |
+| `owners fund-1` (Growth) | unissued 40, Alice 40, Bob 20, TOTAL 100 |
+| `owners fund-2` (Income) | unissued 60, Alice 15, Bob 80, Carol 45, TOTAL 200 |
+| `owners fund-2 --as-of-entry 3` | unissued 60, Bob 80, Carol 60, TOTAL 200 |
+| `history fund-2` | issuances 2 and 3, transfer 5, duplicate transfer 6, and reversal 7 correcting entry 6 |
 
 ## Green notes
 - `run(in io.Reader, out io.Writer, l *ledger.Ledger, interactive bool) error`. `main` parses `-operator` (default "unknown"), uses `time.Now`, and sets `interactive` when stdin is a terminal (`os.ModeCharDevice`).
@@ -45,7 +37,7 @@ Wrap the ledger in a REPL on stdin, write the Alice / Bob / Carol demo, and writ
 - Interactive input gets a `> ` prompt. Piped input echoes each command as `> <line>`, so the demo output reads as a transcript.
 - Output: `create-fund` and `create-investor` print the ID. `issue` and `transfer` print `entry N`. `reverse` prints `entry N (reverses M)`.
 - `owners` uses `text/tabwriter` with columns `HOLDER  NAME  UNITS`. The fund's row has the name "unissued", and a `TOTAL` row comes last.
-- `history` uses `text/tabwriter` with columns `ID  TYPE  FROM  TO  UNITS  RECORDED_AT  BY  REVERSES`. Times are RFC3339 in UTC, and `REVERSES` is blank except on reversals.
+- `history` uses `text/tabwriter` with columns `ID  TYPE  FROM  TO  UNITS  RECORDED_AT  BY  REVERSED_ENTRY_ID`. Times are RFC3339 in UTC, and `REVERSED_ENTRY_ID` is blank except on reversals.
 - Errors print `error: <reason>` to stdout, and the loop continues. A read error from stdin goes to stderr and exits 1.
 - README: a two-line description linking to `INTENT.md`, the Go prerequisite, build (`go build ./...`), run, test (`go test ./...`), a command reference that says names are one word, and the walkthrough using `examples/demo-output.txt`, with a note that a real run shows the current time in `RECORDED_AT`.
 

@@ -1,20 +1,30 @@
-# who-owns-what walkthrough. Run it with:
-#   go run ./cmd/ledger -operator demo < examples/demo.txt
+# Run with: go run ./cmd/ledger -operator demo < examples/demo.txt
 create-fund Growth 100
+create-fund Income 200
 create-investor Alice
 create-investor Bob
 create-investor Carol
-# Alice gets 60 units, transfers 25 to Bob, and Bob transfers 10 of those to Carol.
+
+# Alice subscribes to Growth. Bob and Carol subscribe to Income.
 issue fund-1 inv-1 60
-transfer fund-1 inv-1 inv-2 25
-transfer fund-1 inv-2 inv-3 10
+issue fund-2 inv-2 80
+issue fund-2 inv-3 60
+
+# Bob buys 20 Growth units from Alice. Alice buys 15 Income units from Carol.
+transfer fund-1 inv-1 inv-2 20
+transfer fund-2 inv-3 inv-1 15
+
+# The operator enters the Income trade twice and reverses the duplicate.
+transfer fund-2 inv-3 inv-1 15
+reverse 6
+
+# Both are refused and change nothing: the duplicate is already reversed,
+# and Bob holds only 20 Growth units.
+reverse 6
+transfer fund-1 inv-2 inv-3 25
+
+# Compare both funds today, then look back at Income before the transfer.
 owners fund-1
-# The cap table as of entry 2, before Bob's transfer to Carol.
-owners fund-1 --as-of-entry 2
-# Undoing Alice -> Bob fails, because Bob already passed 10 of those units to Carol.
-reverse 2
-# Reverse in the right order: Bob -> Carol first, then Alice -> Bob.
-reverse 3
-reverse 2
-owners fund-1
-history fund-1
+owners fund-2
+owners fund-2 --as-of-entry 3
+history fund-2
