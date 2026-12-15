@@ -6,9 +6,9 @@ This is a **system of record**, not an investor-facing app. Trades are agreed an
 
 **In scope:** setting up funds and investors; recording units sold by a fund and units changing hands between investors; correcting a mistaken record without erasing it; answering who owns a fund today or at an earlier point, and how it got there; knowing who recorded each change and when.
 
-**Assumptions:** each fund has a fixed number of identical, whole units of a single class; units the fund hasn't sold yet still belong to the fund; an investor can own units in several funds; for historical ownership, a change counts from when it is recorded.
+**Assumptions:** each fund has a fixed number of identical, whole units of a single class; units the fund hasn't sold yet still belong to the fund; an investor can own units in several funds; for historical ownership, a change counts from the time it is recorded.
 
-**Out of scope:** running trades (finding buyers and sellers, settling sales); pricing and payment, as only quantities are recorded; effective dates (when a trade legally took effect, not when it was recorded); concurrency (several operators recording at once).
+**Out of scope:** running trades (finding buyers and sellers, settling sales); pricing and payment (as only quantities are recorded); effective dates (when a trade legally took effect, not when it was recorded); concurrency (several operators recording at once).
 
 ## 2. Data model and invariants
 
@@ -16,9 +16,9 @@ This is a **system of record**, not an investor-facing app. Trades are agreed an
 | --- | --- | --- |
 | Fund | `id`, `name`, `total_units` | A fixed supply of units, all unissued at creation. |
 | Investor | `id`, `name` | Can own units in any fund; names may repeat. |
-| Entry | `id`, `type`, `fund_id`, `from`, `to`, `quantity`, `recorded_at`, `recorded_by`, `reverses` | One movement of units in one fund. IDs are global. |
+| Entry | `id`, `type`, `fund_id`, `from`, `to`, `quantity`, `recorded_at`, `recorded_by`, `reversed_entry_id` | One movement of units from one fund.  |
 
-An `issue` moves units from the fund to an investor, a `transfer` between investors, and a `reversal` from the original recipient back to the sender, with `reverses` naming the original entry.
+An `issue` moves units from the fund to an investor, a `transfer` between investors, and a `reversal` from the original recipient back to the sender, with `reversed_entry_id` naming the original entry.
 
 **The ledger is append-only:** entries are never edited or deleted, and holdings are never stored. To derive them, replay a fund's entries in order, subtracting from each sender and adding to each recipient; the fund's remainder is "unissued." `--as-of` stops at a recorded time (inclusive) and `--as-of-entry` after a named entry of that fund.
 

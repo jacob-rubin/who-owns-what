@@ -14,8 +14,7 @@ import (
 
 var demoTime = time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 
-// runScript runs input as piped (non-interactive) input against a new ledger
-// whose clock is fixed at demoTime.
+// runScript runs input as piped input against a new ledger fixed at demoTime.
 func runScript(t *testing.T, operator, input string) string {
 	t.Helper()
 	l := ledger.New(func() time.Time { return demoTime }, operator)

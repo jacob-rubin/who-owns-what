@@ -23,11 +23,13 @@ go test ./...
 |---|---|
 | `create-fund <name> <total_units>` | the fund ID, like `fund-1` |
 | `create-investor <name>` | the investor ID, like `inv-1` |
-| `issue <fund> <investor> <qty>` | `entry N` |
-| `transfer <fund> <from> <to> <qty>` | `entry N` |
+| `issue <fund_id> <investor_id> <qty>` | `entry N` |
+| `transfer <fund_id> <from_investor_id> <to_investor_id> <qty>` | `entry N` |
 | `reverse <entry_id>` | `entry N (reverses M)` |
-| `owners <fund> [--as-of <RFC3339> \| --as-of-entry <id>]` | holdings, with the fund's unissued row and a total |
-| `history <fund>` | the fund's entries in order |
+| `owners <fund_id> [--as-of <RFC3339> \| --as-of-entry <entry_id>]` | holdings, with the fund's unissued row and a total |
+| `history <fund_id>` | the fund's entries in order |
+
+Funds and investors are referred to by the IDs that `create-fund` and `create-investor` print, since names can repeat: `issue Growth Alice 10` fails with `error: unknown fund: Growth`.
 
 Names are one word: `create-investor Alice` works and `create-investor Alice Smith` is a usage error. Quantities and unit counts are whole numbers greater than 0. Blank lines and lines starting with `#` are ignored. A rejected command prints `error: <reason>` and changes nothing.
 

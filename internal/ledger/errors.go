@@ -2,8 +2,7 @@ package ledger
 
 import "errors"
 
-// Sentinel errors returned by ledger commands. Callers match them with errors.Is;
-// some are wrapped with detail (for example ErrInsufficientUnits).
+// Errors returned by the ledger, often wrapped with detail. Match them with errors.Is.
 var (
 	ErrEmptyName         = errors.New("name must not be empty")
 	ErrInvalidTotalUnits = errors.New("total units must be greater than 0")
