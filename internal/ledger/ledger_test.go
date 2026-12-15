@@ -261,3 +261,103 @@ func TestFailedCreateDoesNotUseID(t *testing.T) {
 	id, err = l.CreateInvestor("Carol")
 	must(t, "CreateInvestor(Carol)", id, err, "inv-3")
 }
+
+func TestReversals(t *testing.T) {
+	l, clk := newTestLedger()
+	var before []Entry
+	check := func() {
+		t.Helper()
+		checkInvariants(t, l, before)
+		before = l.Entries()
+	}
+	at := func(hours int) { clk.now = t0.Add(time.Duration(hours) * time.Hour) }
+
+	id, err := l.CreateFund("Growth", 100)
+	must(t, "CreateFund(Growth, 100)", id, err, "fund-1")
+	id, err = l.CreateInvestor("Alice")
+	must(t, "CreateInvestor(Alice)", id, err, "inv-1")
+	id, err = l.CreateInvestor("Bob")
+	must(t, "CreateInvestor(Bob)", id, err, "inv-2")
+	id, err = l.CreateInvestor("Carol")
+	must(t, "CreateInvestor(Carol)", id, err, "inv-3")
+
+	at(0)
+	n, err := l.Issue("fund-1", "inv-1", 60)
+	must(t, "Issue(fund-1, inv-1, 60)", n, err, 1)
+	at(1)
+	n, err = l.Transfer("fund-1", "inv-1", "inv-2", 20)
+	must(t, "Transfer(fund-1, inv-1, inv-2, 20)", n, err, 2)
+	at(2)
+	n, err = l.Transfer("fund-1", "inv-2", "inv-3", 15)
+	must(t, "Transfer(fund-1, inv-2, inv-3, 15)", n, err, 3)
+	check()
+	wantOwners(t, l, "fund-1", []Holding{{"fund-1", 40}, {"inv-1", 40}, {"inv-2", 5}, {"inv-3", 15}})
+
+	// Bob already passed 15 of entry 2's 20 units on to Carol, so entry 3 must be reversed first.
+	at(3)
+	_, err = l.Reverse(2)
+	if !errors.Is(err, ErrInsufficientUnits) {
+		t.Fatalf("Reverse(2): err = %v, want %v", err, ErrInsufficientUnits)
+	}
+	if got, want := err.Error(), "insufficient units: inv-2 holds 5 in fund-1, needs 20"; got != want {
+		t.Errorf("Reverse(2): error text = %q, want %q", got, want)
+	}
+	if got := l.Entries(); !equalEntries(got, before) {
+		t.Fatalf("ledger changed on rejection\nbefore: %+v\nafter:  %+v", before, got)
+	}
+	check()
+	wantOwners(t, l, "fund-1", []Holding{{"fund-1", 40}, {"inv-1", 40}, {"inv-2", 5}, {"inv-3", 15}})
+
+	n, err = l.Reverse(3)
+	must(t, "Reverse(3)", n, err, 4)
+	check()
+	wantOwners(t, l, "fund-1", []Holding{{"fund-1", 40}, {"inv-1", 40}, {"inv-2", 20}})
+
+	at(4)
+	n, err = l.Reverse(2)
+	must(t, "Reverse(2)", n, err, 5)
+	check()
+	wantOwners(t, l, "fund-1", []Holding{{"fund-1", 40}, {"inv-1", 60}})
+
+	// Reversing an issuance returns the units to the fund.
+	at(5)
+	n, err = l.Reverse(1)
+	must(t, "Reverse(1)", n, err, 6)
+	check()
+	wantOwners(t, l, "fund-1", []Holding{{"fund-1", 100}})
+
+	wantReversals := []Entry{
+		{ID: 4, Type: "reversal", FundID: "fund-1", From: "inv-3", To: "inv-2", Quantity: 15, RecordedAt: t0.Add(3 * time.Hour), RecordedBy: testOperator, Reverses: 3},
+		{ID: 5, Type: "reversal", FundID: "fund-1", From: "inv-2", To: "inv-1", Quantity: 20, RecordedAt: t0.Add(4 * time.Hour), RecordedBy: testOperator, Reverses: 2},
+		{ID: 6, Type: "reversal", FundID: "fund-1", From: "inv-1", To: "fund-1", Quantity: 60, RecordedAt: t0.Add(5 * time.Hour), RecordedBy: testOperator, Reverses: 1},
+	}
+	if got := l.Entries(); len(got) != 6 || !equalEntries(got[3:], wantReversals) {
+		t.Fatalf("Entries() =\n%+v\nwant entries 4-6 =\n%+v", got, wantReversals)
+	}
+
+	// Rejections, run against the state after the scenario. The first two would also
+	// fail the balance check, so they confirm the entry checks come before it.
+	rejections := []struct {
+		name    string
+		entryID int
+		want    error
+	}{
+		{"reverse entry 3 again", 3, ErrAlreadyReversed},
+		{"reverse a reversal", 4, ErrCannotReverseReversal},
+		{"unknown entry", 99, ErrUnknownEntry},
+		{"entry zero", 0, ErrUnknownEntry},
+	}
+	for _, tc := range rejections {
+		t.Run(tc.name, func(t *testing.T) {
+			before := l.Entries()
+			_, err := l.Reverse(tc.entryID)
+			if !errors.Is(err, tc.want) {
+				t.Errorf("Reverse(%d): err = %v, want %v", tc.entryID, err, tc.want)
+			}
+			if got := l.Entries(); !equalEntries(got, before) {
+				t.Errorf("ledger changed on rejection\nbefore: %+v\nafter:  %+v", before, got)
+			}
+			checkInvariants(t, l, before)
+		})
+	}
+}

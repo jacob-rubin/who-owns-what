@@ -16,6 +16,13 @@ const (
 	investorPrefix = "inv-"
 )
 
+// Entry types.
+const (
+	typeIssue    = "issue"
+	typeTransfer = "transfer"
+	typeReversal = "reversal"
+)
+
 // Fund is a fund with a fixed number of units, set at creation.
 type Fund struct {
 	ID         string
@@ -96,7 +103,7 @@ func (l *Ledger) Issue(fundID, investorID string, qty int) (int, error) {
 	if _, ok := l.Investor(investorID); !ok {
 		return 0, fmt.Errorf("%w: %s", ErrUnknownInvestor, investorID)
 	}
-	return l.move("issue", f, f.ID, investorID, qty)
+	return l.move(typeIssue, f, f.ID, investorID, qty, 0)
 }
 
 // Transfer moves qty units of the fund between two investors and returns the entry ID.
@@ -119,12 +126,37 @@ func (l *Ledger) Transfer(fundID, from, to string, qty int) (int, error) {
 			return 0, fmt.Errorf("%w: %s", ErrUnknownInvestor, id)
 		}
 	}
-	return l.move("transfer", f, from, to, qty)
+	return l.move(typeTransfer, f, from, to, qty, 0)
+}
+
+// Reverse appends an entry that moves entryID's units back from its To to its
+// From, and returns the new entry's ID. Each entry can be reversed once, a
+// reversal can't be reversed, and the holder giving the units back must still
+// hold them. Reversing an issuance returns the units to the fund.
+func (l *Ledger) Reverse(entryID int) (int, error) {
+	if entryID < 1 || entryID > len(l.entries) {
+		return 0, fmt.Errorf("%w: %d", ErrUnknownEntry, entryID)
+	}
+	orig := l.entries[entryID-1]
+	if orig.Type == typeReversal {
+		return 0, fmt.Errorf("%w: entry %d reverses entry %d", ErrCannotReverseReversal, orig.ID, orig.Reverses)
+	}
+	for _, e := range l.entries {
+		if e.Reverses == orig.ID {
+			return 0, fmt.Errorf("%w: entry %d was reversed by entry %d", ErrAlreadyReversed, orig.ID, e.ID)
+		}
+	}
+	f, err := l.lookupFund(orig.FundID)
+	if err != nil {
+		return 0, err
+	}
+	return l.move(typeReversal, f, orig.To, orig.From, orig.Quantity, orig.ID)
 }
 
 // move checks the quantity against from's replayed holding, then appends one entry.
 // Every check happens before the append, so a rejected command changes nothing.
-func (l *Ledger) move(typ string, f Fund, from, to string, qty int) (int, error) {
+// reverses is the ID of the entry being reversed, or 0.
+func (l *Ledger) move(typ string, f Fund, from, to string, qty, reverses int) (int, error) {
 	if qty <= 0 {
 		return 0, fmt.Errorf("%w: got %d", ErrInvalidQuantity, qty)
 	}
@@ -140,6 +172,7 @@ func (l *Ledger) move(typ string, f Fund, from, to string, qty int) (int, error)
 		Quantity:   qty,
 		RecordedAt: l.clock(),
 		RecordedBy: l.operator,
+		Reverses:   reverses,
 	}
 	l.entries = append(l.entries, e)
 	return e.ID, nil

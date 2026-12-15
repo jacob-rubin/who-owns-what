@@ -43,7 +43,7 @@ The fund holds its own unissued units, so an issuance is a movement whose `from`
 
 ## 4. Verification
 
-- **Rule tests:** a table-driven Go test with one row per validation rule. Each row asserts the specific error and that the ledger is unchanged afterward (same length, same entries), which checks invariant 5 on every rejection.
+- **Rule tests:** table-driven tests with one row per validation rule. Each row asserts the specific error and that the ledger is unchanged afterward (same length, same entries), which checks invariant 5 on every rejection.
 - **Invariant checks:** a `checkInvariants` helper asserts invariants 1–4 after every step of hand-written scenarios, and the rule tests cover invariant 5. Because the helper uses the same replay code as the system, scenarios also assert **hard-coded expected holdings** (e.g., Alice = 60, Bob = 40) as an independent check, and conservation is checked against the stored `total_units`. An injectable clock makes the time-based tests deterministic.
 - **By hand:** `examples/demo.txt` (also the README walkthrough) issues to Alice, transfers Alice→Bob and then Bob→Carol, queries `--as-of-entry` partway through, attempts a reversal of Alice→Bob that is rejected because Bob already sold, then reverses in the correct order and prints `history`. I ran it and read the output.
 - **Limitation:** coverage is limited to scripted sequences. I chose readable, hand-verified scenarios over randomized sequence testing to fit the time box.

@@ -14,4 +14,8 @@ var (
 	ErrTransferToFund    = errors.New("cannot transfer units to a fund; reverse the issuance instead")
 	ErrTransferFromFund  = errors.New("cannot transfer units out of a fund; use issue")
 	ErrInsufficientUnits = errors.New("insufficient units")
+
+	ErrUnknownEntry          = errors.New("unknown entry")
+	ErrCannotReverseReversal = errors.New("a reversal cannot be reversed; re-record the original entry instead")
+	ErrAlreadyReversed       = errors.New("entry has already been reversed")
 )
