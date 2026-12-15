@@ -55,10 +55,11 @@ Before writing code, I used Claude as a design sparring partner: it challenged m
 
 ## 6. What comes next
 
-**Where it breaks first: effective dates.** `--as-of` replays by *recorded* time, so a February trade entered in April makes "who owned this on March 1" silently wrong. That is the question behind distributions and tax documents, and no current test would catch it.
+**Where it breaks first: messy corrections.** Reversing a whole entry is the only fix. A wrong quantity can't be reversed once some of those units have been resold, so the operator must unwind the later trades first. A duplicate investor (names can repeat) splits holdings across two IDs with no way to merge them, and creating a fund or investor isn't recorded in the ledger at all. Operators will patch these with fake transfers, which quietly breaks the promise that the trail shows how ownership really got there.
 
 **Next, in order:**
 
-1. Effective dates (bitemporal), with explicit rules for backdated entries.
-2. Approvals (maker-checker), so no single operator can record a trade alone.
-3. Persistence and concurrency: the shell is single-threaded by design, but as a service two writers could both pass validation against the same balance and oversell, which needs a database with transactions or optimistic locking.
+1. Richer corrections as ledger entries: amending a quantity, merging duplicate investors, and recording fund and investor setup.
+2. Effective dates (bitemporal): `--as-of` replays by *recorded* time, so a February trade entered in April makes "who owned this on March 1" wrong. This needs explicit rules for backdated entries.
+3. Approvals (maker-checker), so no single operator can record a trade alone.
+4. Persistence and concurrency: the shell is single-threaded by design, but as a service two writers could both pass validation against the same balance and oversell, which needs a database with transactions or optimistic locking.
