@@ -16,6 +16,7 @@ var (
 	ErrInsufficientUnits = errors.New("insufficient units")
 
 	ErrUnknownEntry          = errors.New("unknown entry")
+	ErrEntryNotInFund        = errors.New("entry is not in this fund")
 	ErrCannotReverseReversal = errors.New("a reversal cannot be reversed; re-record the original entry instead")
 	ErrAlreadyReversed       = errors.New("entry has already been reversed")
 )

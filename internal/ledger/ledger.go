@@ -160,8 +160,15 @@ func (l *Ledger) move(typ string, f Fund, from, to string, qty, reverses int) (i
 	if qty <= 0 {
 		return 0, fmt.Errorf("%w: got %d", ErrInvalidQuantity, qty)
 	}
-	if held := l.holdings(f)[from]; held < qty {
+	if held := l.holdings(f, nil)[from]; held < qty {
 		return 0, fmt.Errorf("%w: %s holds %d in %s, needs %d", ErrInsufficientUnits, from, held, f.ID, qty)
+	}
+	// Round(0) drops Go's monotonic clock reading, so comparisons use wall time,
+	// the same time an --as-of query compares against. The clamp keeps
+	// recorded_at from decreasing (invariant 4) if the clock goes backward.
+	now := l.clock().Round(0)
+	if n := len(l.entries); n > 0 && now.Before(l.entries[n-1].RecordedAt) {
+		now = l.entries[n-1].RecordedAt
 	}
 	e := Entry{
 		ID:         len(l.entries) + 1,
@@ -170,7 +177,7 @@ func (l *Ledger) move(typ string, f Fund, from, to string, qty, reverses int) (i
 		From:       from,
 		To:         to,
 		Quantity:   qty,
-		RecordedAt: l.clock(),
+		RecordedAt: now,
 		RecordedBy: l.operator,
 		Reverses:   reverses,
 	}
@@ -178,11 +185,15 @@ func (l *Ledger) move(typ string, f Fund, from, to string, qty, reverses int) (i
 	return e.ID, nil
 }
 
-// holdings replays the fund's entries into holder → units. Before any entry,
-// the fund holds all of its units.
-func (l *Ledger) holdings(f Fund) map[string]int {
+// holdings replays the fund's entries into holder → units, stopping at the
+// first entry for which stop returns true; a nil stop replays everything.
+// Before any entry, the fund holds all of its units.
+func (l *Ledger) holdings(f Fund, stop func(Entry) bool) map[string]int {
 	h := map[string]int{f.ID: f.TotalUnits}
 	for _, e := range l.entries {
+		if stop != nil && stop(e) {
+			break
+		}
 		if e.FundID == f.ID {
 			h[e.From] -= e.Quantity
 			h[e.To] += e.Quantity
@@ -198,7 +209,39 @@ func (l *Ledger) Owners(fundID string) ([]Holding, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := l.holdings(f)
+	return ownerList(f, l.holdings(f, nil)), nil
+}
+
+// OwnersAsOf returns the fund's holdings from replaying its entries recorded
+// at or before t. Stopping at the first later entry is correct because
+// recorded_at never decreases in ledger order.
+func (l *Ledger) OwnersAsOf(fundID string, t time.Time) ([]Holding, error) {
+	f, err := l.lookupFund(fundID)
+	if err != nil {
+		return nil, err
+	}
+	return ownerList(f, l.holdings(f, func(e Entry) bool { return e.RecordedAt.After(t) })), nil
+}
+
+// OwnersAsOfEntry returns the fund's holdings from replaying its entries up to
+// and including entryID, which must belong to the fund.
+func (l *Ledger) OwnersAsOfEntry(fundID string, entryID int) ([]Holding, error) {
+	f, err := l.lookupFund(fundID)
+	if err != nil {
+		return nil, err
+	}
+	if entryID < 1 || entryID > len(l.entries) {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownEntry, entryID)
+	}
+	if e := l.entries[entryID-1]; e.FundID != f.ID {
+		return nil, fmt.Errorf("%w: entry %d is in %s, not %s", ErrEntryNotInFund, entryID, e.FundID, f.ID)
+	}
+	return ownerList(f, l.holdings(f, func(e Entry) bool { return e.ID > entryID })), nil
+}
+
+// ownerList turns replayed holdings into the unissued row followed by
+// investors with a non-zero holding in ID order.
+func ownerList(f Fund, h map[string]int) []Holding {
 	var investors []Holding
 	for holder, units := range h {
 		if holder != f.ID && units != 0 {
@@ -211,7 +254,22 @@ func (l *Ledger) Owners(fundID string) ([]Holding, error) {
 		nb, _ := seq(b.Holder, investorPrefix)
 		return na - nb
 	})
-	return append([]Holding{{Holder: f.ID, Units: h[f.ID]}}, investors...), nil
+	return append([]Holding{{Holder: f.ID, Units: h[f.ID]}}, investors...)
+}
+
+// History returns the fund's entries in ledger order.
+func (l *Ledger) History(fundID string) ([]Entry, error) {
+	f, err := l.lookupFund(fundID)
+	if err != nil {
+		return nil, err
+	}
+	history := []Entry{}
+	for _, e := range l.entries {
+		if e.FundID == f.ID {
+			history = append(history, e)
+		}
+	}
+	return history, nil
 }
 
 // Entries returns a copy of the ledger in order.
